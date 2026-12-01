@@ -63,11 +63,16 @@ fun ColorSpec.SpecVersion.effectiveFor(style: PaletteStyle): ColorSpec.SpecVersi
     }
 
 object ThemeController {
+    /**
+     * 兜底默认值。真正的取值由 AppThemeStore（可用 SharedPreferences 持久化）提供，
+     * 这里只在有人忘记传 appSettings 时兜一下 —— 跟 AppThemeStore 的出厂默认保持一致，
+     * 免得两处默认不同、预览跟真机对不上。
+     */
     fun getAppSettings(repo: Any? = null): AppSettings {
         return AppSettings(
             colorMode = ColorMode.MONET_SYSTEM,
-            keyColor = 0,
-            paletteStyle = PaletteStyle.Expressive,
+            keyColor = keyColorOptions.first(),
+            paletteStyle = PaletteStyle.TonalSpot,
             colorSpec = ColorSpec.SpecVersion.SPEC_2025,
         )
     }

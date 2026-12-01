@@ -20,6 +20,9 @@ class DormPowerApp : Application() {
         // 演示模式开关：开启后不连设备、只用示例数据
         DemoModeStore.init(this)
         BleManager.init(this)
+        // 冷启动对账：缓存里的百分比可能是"上一次容量设置"算出来的，按当前上限重算一次，
+        // 免得用户改了上限、重开 App 又看到旧百分比（等设备下次上报要一小时）。
+        BleManager.recalcDormPercent()
         // 媒体中继：只做初始化（偏好 + 媒体桥），**不**在这里启动会话监听 ——
         // 那是媒体页可见或中继服务在跑时才该付的开销
         MediaRepository.init(this)

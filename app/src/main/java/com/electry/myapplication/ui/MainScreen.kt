@@ -315,6 +315,16 @@ fun MainScreen() {
         )
     }
 
+    // ── 宿舍容量上限：连接时把 App 里的额度同步给固件 ────────────────────
+    // 设备屏幕上的百分比是固件自己按额度算的，App 现在也按同一个数算 ——
+    // 两边不同步就会出现"主页 45%、屏幕 100%"。排在灯效参数(1500+600)之后，
+    // 这条几乎只在重装 App / 换手机后才真的变化，不急。
+    LaunchedEffect(bleState) {
+        if (bleState != BleConnectionState.CONNECTED) return@LaunchedEffect
+        delay(2300)
+        BleManager.sendDormCapacity(Esp32SettingsStore.dormCapacityKwh)
+    }
+
     // 照搬 SukiSU 的 HorizontalPager 左右滑动机制：
     // 用 pagerState 管理页面，底部栏点击时平滑滚动到对应页，手指也可左右滑动切换。
     val pagerState = rememberPagerState(initialPage = 0) { destinations.size }

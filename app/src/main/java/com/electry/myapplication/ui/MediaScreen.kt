@@ -239,6 +239,15 @@ private fun AccessPrompt(onOpen: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(6.dp))
+            /* 隐私边界写清楚：这条权限在系统里意味着"能读所有通知"，
+             * 而实现上只放行音乐播放器的包（见 NowPlayingListenerService.isKnownMediaPackage），
+             * 别的通知连正文都不会被打开。用户看到"通知使用权"容易起疑，这里要主动说。 */
+            Text(
+                "本应用只处理音乐播放器的通知，其他通知不读取。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+            )
             Spacer(Modifier.height(16.dp))
             Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
                 Text("去开启")

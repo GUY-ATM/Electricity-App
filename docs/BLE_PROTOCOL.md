@@ -57,7 +57,7 @@
 kwh + percent + days + bright + poll + color + cal + bld + flr + room + vbat + vbatp + ts
 ```
 
-序列化约 **190 字节**，旧的 185（载荷 182）会把帧尾切掉 —— 表现为 App 侧「获取频率 / 屏幕颜色校准 / 查询房间」全部停在「未同步」，因为整帧已经不是合法 JSON 了。
+序列化约 **200 字节**，旧的 185（载荷 182）会把帧尾切掉 —— 表现为 App 侧「获取频率 / 屏幕颜色校准 / 查询房间」全部停在「未同步」，因为整帧已经不是合法 JSON 了。
 
 两层防护：
 
@@ -84,6 +84,7 @@ kwh + percent + days + bright + poll + color + cal + bld + flr + room + vbat + v
   "bld": 1,
   "flr": 1,
   "room": 101,
+  "cap": 80,
   "vbat": 3952,
   "vbatp": 62,
   "sleep": 0,
@@ -108,6 +109,7 @@ kwh + percent + days + bright + poll + color + cal + bld + flr + room + vbat + v
 | bld | int | **当前查询的楼栋号（原始值，未映射）**，如 `1` 表示 1 号楼。旧固件无此字段 |
 | flr | int | **当前查询的楼层** |
 | room | int | **当前查询的房间号** |
+| cap | int | **固件当前的宿舍容量上限（度）**，如 `80`。旧固件无此字段 |
 | disp | string | **屏幕当前在显示什么**：`"b"` = 电池界面，`"s"` = 静态壁纸，`"a"` = 动态壁纸。App 用它回显「当前屏幕」选择器；只有在固件真的切过去了才变（上传中也是 `"b"`）。旧固件无此字段 |
 | ts | int | 固件 `millis()`，仅供调试 |
 
@@ -136,6 +138,7 @@ kwh + percent + days + bright + poll + color + cal + bld + flr + room + vbat + v
 | `color` | string `"#RRGGBB"` | 设置电池配色：ear2（正极凸起）+ between（电量液柱）同步缓动过渡 | 实际生效色值，如 `"#03A9F4"` |
 | `cal` | string `"sat,light,gamma,r,g,b"` | 屏幕颜色校准（×1000 整数，可只给前几项）；**写入 NVS，掉电保持** | 钳制后的 6 个值 |
 | `room` | string `"楼栋,楼层,房间号"` | 设置要查询的宿舍（楼栋用**原始号**，见下节）；**写入 NVS，掉电保持**，并立即重新拉取一次 | 生效的三元组，如 `"1,1,101"` |
+| `cap` | int 度 | 宿舍容量上限，**就是度数本身**（如 `80`），不做任何单位换算；越界钳到 `20~500`；**写入 NVS，掉电保持**，并立刻按新上限重算百分比 | 实际生效的度数，如 `"80"` |
 | `ping` | 无 | 心跳：不改任何设置，只把固件的"空闲 2 分钟休眠"倒计时清零。App 在**前台且已连接**时每 60 秒发一条 | `"awake"` / `"asleep"`，App 不弹提示 |
 | `display` | string `"b"`/`"s"`/`"a"` | 请求切换屏幕内容（电池 / 静态壁纸 / 动态壁纸）。只**登记意图**，真正切换在 `loop()` 里落地（要和 LVGL、SPI 同一线程）；`value` 缺失时视为读当前值 | 收到指令**当时**屏幕上的 tag，如 `"b"`；切换结果要等下一条 data 帧的 `disp` |
 | `wp_begin` | int 字节数 | 声明即将开始的壁纸上传：总字节数（≤ 6 MB）。固件先擦掉头部扇区作废旧壁纸、清空进度，然后才可以开始收分片 | 回显受理的字节数；`ok:false` 表示总长度非法或分区不可用，`msg` 为 `"too small"` / `"too big"` / `"no partition"` / `"erase hdr failed"` |

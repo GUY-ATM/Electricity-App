@@ -313,10 +313,11 @@ private fun SelectRow(
  * 数字输入对话框。只接受数字，超范围时"确定"置灰。
  *
  * 为什么房间号不用下拉：三位数、每层几十个房间，列出来既长又容易点歪，
- * 直接填手上那个门牌号最省事。
+ * 直接填手上那个门牌号最省事。ESP32 页的「宿舍电量上限」也复用它：
+ * 额度是个精确数字，敲比拖准。
  */
 @Composable
-private fun NumberInputDialog(
+internal fun NumberInputDialog(
     title: String,
     label: String,
     initial: Int,

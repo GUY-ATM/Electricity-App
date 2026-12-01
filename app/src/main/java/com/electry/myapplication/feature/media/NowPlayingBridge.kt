@@ -530,6 +530,12 @@ object NowPlayingBridge {
      * 但那个顺序在部分 ROM 上并不稳定，所以自动模式还是自己判一次"谁在播放"。
      */
     private fun applySessions(list: List<MediaController>) {
+        /* 系统交给我们的都是**媒体会话**，所以这一批包名就是权威的"这是播放器"名单。
+         * 转给通知监听那边，让它放行这些应用的通知（并且补扫一次已挂的通知）——
+         * 这是白名单之外唯一的放行路径，不认识的播放器全靠这里学会。
+         * 见 NowPlayingListenerService.isKnownMediaPackage 的说明。 */
+        for (c in list) NowPlayingListenerService.noteMediaPackage(c.packageName)
+
         val entries = list.map {
             MediaAppEntry(
                 packageName = it.packageName,

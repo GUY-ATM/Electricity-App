@@ -38,6 +38,7 @@ object Esp32SettingsStore {
     private const val KEY_ROOM_FLOOR = "room_flr"
     private const val KEY_ROOM_NUMBER = "room_no"
     private const val KEY_ROOM_CONFIGURED = "room_set"
+    private const val KEY_DORM_CAPACITY = "dorm_cap_kwh"
 
     private lateinit var prefs: SharedPreferences
 
@@ -117,6 +118,20 @@ object Esp32SettingsStore {
 
     val roomConfigured: Boolean get() = _roomConfigured
 
+    /**
+     * 宿舍电量容量上限（度）：剩余百分比的除数。
+     *
+     * 为什么要做成可调：固件里的容量是编译期常量（有的板子是 200，有的是 80），
+     * 而 `percent` 只是 `kwh / 容量` 的产物。用户宿舍的真实额度一旦和固件对不上，
+     * 主页液面和数字就整体偏移。现在 App 自己按这个值现算，改完立刻生效，
+     * 不必为了改一个数字重烧固件。
+     *
+     * 默认 [BleProtocol.DORM_CAPACITY_KWH]（80 度），老用户行为不变。
+     */
+    private var _dormCapacityKwh by mutableStateOf(BleProtocol.DORM_CAPACITY_KWH)
+
+    val dormCapacityKwh: Float get() = _dormCapacityKwh
+
     fun init(context: Context) {
         if (::prefs.isInitialized) return
         prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -131,6 +146,8 @@ object Esp32SettingsStore {
         _ambientHue = prefs.getInt(KEY_AMBIENT_HUE, BleProtocol.AMBIENT_HUE_DEFAULT)
             .coerceIn(BleProtocol.AMBIENT_HUE_MIN, BleProtocol.AMBIENT_HUE_MAX)
         _ambientReverse = prefs.getBoolean(KEY_AMBIENT_REVERSE, false)
+        _dormCapacityKwh = prefs.getFloat(KEY_DORM_CAPACITY, BleProtocol.DORM_CAPACITY_KWH)
+            .coerceIn(BleProtocol.DORM_CAPACITY_MIN_KWH, BleProtocol.DORM_CAPACITY_MAX_KWH)
         _roomConfigured = prefs.getBoolean(KEY_ROOM_CONFIGURED, false)
         _room = RoomConfig(
             building = prefs.getInt(KEY_ROOM_BUILDING, _room.building),
@@ -192,6 +209,14 @@ object Esp32SettingsStore {
         if (value == _ambientReverse) return
         _ambientReverse = value
         if (::prefs.isInitialized) prefs.edit().putBoolean(KEY_AMBIENT_REVERSE, value).apply()
+    }
+
+    /** 记录宿舍电量容量上限（度）。重算百分比由调用方负责（见 BleManager.recalcDormPercent）。 */
+    fun setDormCapacityKwh(value: Float) {
+        val v = value.coerceIn(BleProtocol.DORM_CAPACITY_MIN_KWH, BleProtocol.DORM_CAPACITY_MAX_KWH)
+        if (v == _dormCapacityKwh) return
+        _dormCapacityKwh = v
+        if (::prefs.isInitialized) prefs.edit().putFloat(KEY_DORM_CAPACITY, v).apply()
     }
 
     /**

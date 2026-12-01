@@ -73,6 +73,7 @@ import com.electry.myapplication.AnimationStore
 import com.electry.myapplication.AppIntro
 import com.electry.myapplication.DemoModeStore
 import com.electry.myapplication.DemoUsage
+import com.electry.myapplication.Esp32SettingsStore
 import com.electry.myapplication.R
 import com.electry.myapplication.StatsPeriod
 import com.electry.myapplication.StatsPeriodStore
@@ -178,7 +179,8 @@ fun HomeScreen(
     //   3) 从未拿到过数据 —— 回退占位默认值（按 80 度容量取 43%，保持量级一致）。
     val connection = DeviceConnectionStore.state
     val hasReading = connection.hasReading
-    val remainingKwh = if (hasReading) connection.remainingKwh else BleProtocol.DORM_CAPACITY_KWH * 0.43f
+    // 占位值按用户设的容量同比例取 43%，量级才和真实读数一致（不再是写死的 80 度）
+    val remainingKwh = if (hasReading) connection.remainingKwh else Esp32SettingsStore.dormCapacityKwh * 0.43f
     val remainingDays = if (hasReading) connection.remainingDays.toFloat() else 3f
     val remainingRatio = if (hasReading) {
         connection.remainingPercent / 100f

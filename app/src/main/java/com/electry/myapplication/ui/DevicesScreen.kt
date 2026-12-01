@@ -77,6 +77,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.electry.myapplication.DeviceConnectionStore
 import com.electry.myapplication.DeviceScanStore
+import com.electry.myapplication.Esp32SettingsStore
 import com.electry.myapplication.ble.BleConnectionState
 import com.electry.myapplication.ble.BleManager
 import com.electry.myapplication.ble.BleProtocol
@@ -949,7 +950,7 @@ private fun ConnectedView(
                 Spacer(Modifier.height(12.dp))
                 InfoRow("剩余电量", battery?.let { "%.1f 度".format(it.kwh) } ?: "等待数据…")
                 Spacer(Modifier.height(12.dp))
-                InfoRow("宿舍容量", "${BleProtocol.DORM_CAPACITY_KWH.toInt()} 度")
+                InfoRow("宿舍容量", "${Esp32SettingsStore.dormCapacityKwh.toInt()} 度")
                 Spacer(Modifier.height(12.dp))
                 InfoRow("剩余百分比", battery?.let { "${it.percent.toInt()}%" } ?: "—")
                 Spacer(Modifier.height(12.dp))

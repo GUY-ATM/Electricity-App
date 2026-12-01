@@ -109,9 +109,18 @@ object DeviceConnectionStore {
      *
      * @param persist false 时只更新内存、不落 SharedPreferences（演示模式用：
      *        示例数据不该变成"上次连接时的真实读数"）
+     * @param keepSyncTime true 时不动 lastSyncAt（用户改容量上限导致的**重算**用：
+     *        度数没变、只是除数变了，如果把同步时间刷成"现在"，界面会谎称刚拿到新数据）
      */
-    fun updateBattery(kwh: Float, percent: Float, days: Int, persist: Boolean = true) {
+    fun updateBattery(
+        kwh: Float,
+        percent: Float,
+        days: Int,
+        persist: Boolean = true,
+        keepSyncTime: Boolean = false,
+    ) {
         val now = System.currentTimeMillis()
+        val syncAt = if (keepSyncTime) _state.lastSyncAt else now
         val changed = kwh != _state.remainingKwh ||
             percent != _state.remainingPercent ||
             days != _state.remainingDays
@@ -120,7 +129,7 @@ object DeviceConnectionStore {
             remainingKwh = kwh,
             remainingPercent = percent,
             remainingDays = days,
-            lastSyncAt = now,
+            lastSyncAt = syncAt,
         )
 
         if (!persist) return
@@ -133,7 +142,7 @@ object DeviceConnectionStore {
                 ?.putFloat(KEY_KWH, kwh)
                 ?.putFloat(KEY_PERCENT, percent)
                 ?.putInt(KEY_DAYS, days)
-                ?.putLong(KEY_SYNC_AT, now)
+                ?.putLong(KEY_SYNC_AT, syncAt)
                 ?.apply()
         }
     }

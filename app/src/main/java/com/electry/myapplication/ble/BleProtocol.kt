@@ -274,11 +274,30 @@ object BleProtocol {
     const val HARDWARE_BACKLIGHT_PIN = 39
 
     /**
-     * 宿舍电量容量上限（度），与固件 battery_data.h 的 BATTERY_CAPACITY_KWH 保持一致。
-     * 固件用它在接口未返回 percent 时换算百分比（quantity / 80 * 100，超过按 100% 处理），
-     * App 侧仅用于兜底换算与界面展示，不参与协议。
+     * 宿舍电量容量上限的**默认值**（度）。
+     *
+     * 各宿舍的免费额度并不一样，写死一个值就永远有人对不上。
+     * 现在这个数由用户在「ESP32S3」页里自己设（见 `Esp32SettingsStore.dormCapacityKwh`），
+     * App 收到 kwh 后按 `kwh / 上限 × 100` 现算百分比 —— 不再用固件上报的 percent。
+     * 这里只保留"出厂默认 80 度"这一个用途。
      */
     const val DORM_CAPACITY_KWH = 80f
+
+    /** 容量上限可调范围（度）。下限 20 度是"最小可住人宿舍"，上限 500 度留给大套间。 */
+    const val DORM_CAPACITY_MIN_KWH = 20f
+    const val DORM_CAPACITY_MAX_KWH = 500f
+
+    /**
+     * 把 App 里的「度」下发到固件（`cap` 指令）。
+     *
+     * 固件那边存的就是度数本身（`BATTERY_CAPACITY_KWH`，默认 80 度），
+     * 下发时**不做任何单位换算**，直接把整数度数发过去。
+     *
+     * 历史坑：最早那版固件是 `quantity / 200.0f`（注释写"额定容量按 200 度估算"），
+     * 那个 200 是**200 度**，跟 80 度之间没有倍率关系。曾经一度误以为
+     * "固件 200 = 80 度"而要乘 2.5，会把额度放大成 2.5 倍，百分比全错。
+     */
+    const val ACTION_DORM_CAPACITY = "cap"
 
     /** 由 16bit 短号拼出完整 128bit UUID，首段补足 8 位十六进制。 */
     private fun uuid16(id: Int): UUID =

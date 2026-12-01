@@ -889,13 +889,15 @@ object BleManager {
             if (frameText(obj, text, "type") != "data") return
 
             val kwh = (frameNumber(obj, text, "kwh") ?: 0.0).toFloat()
-            // 百分比兜底：缺字段就从度数按 80 度容量换算，并统一钳到 0~100
-            val rawPercent = (frameNumber(obj, text, "percent") ?: -1.0).toFloat()
-            val percent = (if (rawPercent < 0f) {
-                kwh / BleProtocol.DORM_CAPACITY_KWH * 100f
-            } else {
-                rawPercent
-            }).coerceIn(0f, 100f)
+            // 百分比一律由 App 现算：kwh ÷ 用户设的容量上限。
+            //
+            // 为什么不再用帧里的 percent：那个值是固件按**它自己的编译期容量**算的
+            // （有的板子写 80、有的写 200），用户在 App 里把上限改成别的数之后，
+            // 固件那个百分比必然对不上，界面就会出现"改了上限没反应"。
+            // kwh 是唯一没被任何一端加工过的原始量，用它除以用户设的上限才自洽。
+            // 例外：固件拉取失败会报 0，此时 percent 也是 0 —— 与旧行为一致，界面
+            // 那边有 hasReading/首页占位兜着，不会显示成"空宿舍"。
+            val percent = (kwh / Esp32SettingsStore.dormCapacityKwh * 100f).coerceIn(0f, 100f)
 
             val data = BatteryData(
                 kwh = kwh,
@@ -960,6 +962,43 @@ object BleManager {
             )
         } catch (e: Exception) {
             log("电量帧解析失败: ${e.message} / 原文: ${text.take(160)}")
+        }
+    }
+
+    /**
+     * 用户改了「宿舍电量上限」后立刻按新容量重算百分比。
+     *
+     * 为什么需要它：百分比只在收到 data 帧时算一次，而固件是**每小时**才拉一次数，
+     * 用户把上限从 80 改成 200 之后主页要等一小时才动 —— 这是不能接受的反馈延迟。
+     * 这里拿手上已有的 kwh 原地重算（不伪造新读数、不动时间戳语义），
+     * 主页液面和数字当场跟着变。
+     *
+     * 两种数据来源都覆盖：
+     *  - 正在连接：以最新的 data 帧为准；
+     *  - 没连接：用冷启动恢复的缓存读数（上次连接时留下的 kwh）。
+     */
+    fun recalcDormPercent() {
+        val capacity = Esp32SettingsStore.dormCapacityKwh.coerceAtLeast(1f)
+
+        val live = _batteryData.value
+        if (live != null) {
+            val percent = (live.kwh / capacity * 100f).coerceIn(0f, 100f)
+            if (percent != live.percent) _batteryData.value = live.copy(percent = percent)
+            gattHandler.post {
+                DeviceConnectionStore.updateBattery(
+                    live.kwh, percent, live.days, keepSyncTime = true,
+                )
+            }
+            return
+        }
+
+        val cached = DeviceConnectionStore.state
+        if (!cached.hasReading) return
+        val percent = (cached.remainingKwh / capacity * 100f).coerceIn(0f, 100f)
+        gattHandler.post {
+            DeviceConnectionStore.updateBattery(
+                cached.remainingKwh, percent, cached.remainingDays, keepSyncTime = true,
+            )
         }
     }
 
@@ -1105,6 +1144,15 @@ object BleManager {
      */
     fun sendRoom(room: RoomConfig): Boolean =
         sendCommand(BleProtocol.ACTION_ROOM, room.toWire())
+
+    /**
+     * 下发宿舍容量上限（度），让设备屏幕上的百分比和 App 用的是同一个基数。
+     *
+     * 固件存的就是度数（默认 80），所以直接把整数发过去，不做换算 ——
+     * 详见 [BleProtocol.ACTION_DORM_CAPACITY] 的历史说明。
+     */
+    fun sendDormCapacity(kwh: Float): Boolean =
+        sendCommand(BleProtocol.ACTION_DORM_CAPACITY, Math.round(kwh))
 
     // ============================ 屏幕内容 / 壁纸上传 ============================
 
@@ -1396,7 +1444,7 @@ object BleManager {
     /** 生成并推出一帧示例数据（不写电量缓存、不进历史统计） */
     private fun pushDemoFrame() {
         val kwh = DEMO_KWH
-        val percent = (kwh / BleProtocol.DORM_CAPACITY_KWH * 100f).coerceIn(0f, 100f)
+        val percent = (kwh / Esp32SettingsStore.dormCapacityKwh * 100f).coerceIn(0f, 100f)
 
         _batteryData.value = BatteryData(
             kwh = kwh,
@@ -1461,6 +1509,12 @@ object BleManager {
                 val room = RoomConfig.parse(text) ?: return false
                 _hardwareRoom.value = room
                 room.toWire()
+            }
+
+            BleProtocol.ACTION_DORM_CAPACITY -> {
+                // 演示模式没有固件可改，只回一个回执，让界面不显得没反应
+                val kwh = text.toIntOrNull() ?: return false
+                "$kwh 度"
             }
 
             else -> return false

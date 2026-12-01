@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -59,7 +60,7 @@ import com.sukisu.ultra.ui.component.material.TonalCard
  * 内容是从「设置 → ESP32S3」那个二级页整体搬过来的，改成底部标签页后：
  * - 不再是压栈页面，所以去掉返回按钮和独立 Scaffold，标题写法与设备页一致；
  * - 顺序：未连接卡片 → 休眠提示（仅休眠时出现）→ 查询房间 → 获取频率
- *   → 同步电池配色 → 屏幕屏保 → 屏幕亮度 → 氛围灯开关 → 氛围灯亮度（开关关着时隐藏）
+ *   → 宿舍电量上限 → 同步电池配色 → 屏幕屏保 → 屏幕亮度 → 氛围灯开关 → 氛围灯亮度（开关关着时隐藏）
  *   → 氛围灯流动（强度 / 周期 / 色彩流动）→ 灯带方向反转
  *   → 屏幕颜色校准（校准固定放最后，它是需要盯着实体屏调的）。
  *
@@ -120,6 +121,15 @@ fun Esp32Screen(onOpenWallpaper: () -> Unit = {}) {
     // 休眠期间下发的档位只进固件 NVS，固件回显的"当前值"不会跟着变，
     // 这里留一份"我刚选的"，界面才不会看起来点了没反应。
     var stagedPoll by remember { mutableStateOf<Long?>(null) }
+
+    // 宿舍电量上限（度）：纯 App 侧参数，不下发给固件 ——
+    // 它只决定「剩余度数 → 百分比」怎么除，固件那边连这个字段都没有。
+    //
+    // 值本身存在 Esp32SettingsStore（mutableState 支撑），改完界面直接跟着变，
+    // 所以这里不需要镜像变量，只要一个"输入框开着没"的开关。
+    // 用输入框而不是滑杆：额度是个精确数字（80 / 120 / 200），
+    // 滑杆既拖不准又要来回试，直接敲数字最快。
+    var capacityDialog by remember { mutableStateOf(false) }
 
     val connected = bleState == BleConnectionState.CONNECTED
     // 设备已休眠：屏幕还亮着、还显示最后一次电量，但改什么都只能暂存
@@ -381,6 +391,33 @@ fun Esp32Screen(onOpenWallpaper: () -> Unit = {}) {
                         onSelect = { ms ->
                             stagedPoll = ms
                             BleManager.sendCommand(BleProtocol.ACTION_POLL_INTERVAL, ms)
+                        },
+                    )
+                }
+            }
+
+            // ④b 宿舍电量上限：只影响「剩余度数 → 百分比」这一步换算，不下发给固件。
+            //    放在获取频率之后，因为它跟"数据怎么读"是一组，跟屏幕/灯效无关。
+            //    未连接也能改：这是纯 App 侧参数，改完主页立刻按新上限重算。
+            //    整页统一"单行、无副标题"：这一行也不带任何说明文字。
+            item {
+                TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    OptionRow(
+                        title = "宿舍电量上限",
+                        icon = Icons.Rounded.BatteryChargingFull,
+                        onClick = { capacityDialog = true },
+                        trailing = {
+                            Text(
+                                "${Esp32SettingsStore.dormCapacityKwh.toInt()} 度",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         },
                     )
                 }
@@ -760,6 +797,28 @@ fun Esp32Screen(onOpenWallpaper: () -> Unit = {}) {
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+
+    // 容量上限的输入框：确认后落盘 + 立刻按新上限重算百分比（不等设备下次上报）
+    if (capacityDialog) {
+        NumberInputDialog(
+            title = "宿舍电量上限",
+            label = "度数",
+            initial = Esp32SettingsStore.dormCapacityKwh.toInt(),
+            range = BleProtocol.DORM_CAPACITY_MIN_KWH.toInt()..BleProtocol.DORM_CAPACITY_MAX_KWH.toInt(),
+            maxDigits = 3,
+            onDismiss = { capacityDialog = false },
+            onConfirm = { value ->
+                capacityDialog = false
+                Esp32SettingsStore.setDormCapacityKwh(value.toFloat())
+                // 已连接就同步给固件：设备屏幕上那个百分比是按它自己的容量算的，
+                // 不同步的话会出现"App 45% / 屏幕 100%"这种对不上的情况。
+                if (connected) BleManager.sendDormCapacity(value.toFloat())
+                // 百分比是收到 data 帧时才算的，而固件一小时才拉一次数 ——
+                // 不主动重算，用户会以为"改了没反应"。
+                BleManager.recalcDormPercent()
+            },
+        )
     }
 }
 

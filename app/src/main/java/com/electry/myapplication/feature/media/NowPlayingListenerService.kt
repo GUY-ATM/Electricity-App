@@ -26,8 +26,16 @@ import android.util.Log
  * （[Notification.extras] 的 EXTRA_LARGE_ICON / getLargeIcon）。
  * 不少播放器把封面只塞在通知里、metadata 里干干净净，缺了这一级就只能显示占位图。
  *
+ * ── 只碰播放器，别的通知一律不看（2026-12-01）─────────────────────────────
+ * 通知使用权在系统眼里意味着"能读你所有通知"，但本类**只需要播放器那一条**。
+ * 所以每条通知进来先过 [isKnownMediaPackage]：
+ *   · 已知媒体包（静态前缀表 [KNOWN_MEDIA_PREFIXES]）；
+ *   · 或者系统已经把它当成活动媒体会话的包（[noteMediaPackage] 学到的）。
+ * 过不了的直接 return —— 短信、微信、验证码这些连标题都不会被读进内存。
+ * 这不是性能优化，是隐私边界：一个电量 App 没有理由持有别人的通知正文。
+ *
  * ── 注意：本类不持有任何业务逻辑 ─────────────────────────────────────────
- * 它只做三件事：记下自己的实例、把每个包的最新大图标缓存成一个 Bitmap、
+ * 它只做三件事：记下自己的实例、把**播放器**通知里的大图标/文本缓存一份、
  * 在连接/断开时通知 [NowPlayingBridge] 重新探测权限。
  * 播放状态、命令分发全在 [NowPlayingBridge] 与 [MediaRepository]，别往这里塞。
  */
@@ -53,6 +61,9 @@ class NowPlayingListenerService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
+        /* 门槛放在最前面：不是播放器就直接不看，连 extras 都不打开。
+         * 放行判据见 [isKnownMediaPackage] 的说明。 */
+        if (!isKnownMediaPackage(sbn.packageName)) return
         /* fromEvent = true：这是我们**亲眼看到**一条通知被发出/刷新，
          * 此刻就是这张图的新鲜度。见 cacheIcon 里对 postTime 的说明。 */
         runCatching { cacheIcon(sbn, fromEvent = true) }
@@ -63,16 +74,36 @@ class NowPlayingListenerService : NotificationListenerService() {
         // 缓存本身就是按包名覆盖的，最多十几个 Bitmap，不会涨。
     }
 
-    /** 把 [activeNotifications] 里每个包的大图标都收一遍 */
+    /** 把 [activeNotifications] 里每个**播放器**的大图标都收一遍 */
     private fun refreshActiveIcons() {
         val list = activeNotifications ?: return
         for (sbn in list) {
+            if (!isKnownMediaPackage(sbn.packageName)) continue
             /* fromEvent = false：这些是"早就在那里的"通知，不能用 now 当新鲜度 */
             runCatching { cacheIcon(sbn, fromEvent = false) }
         }
     }
 
+    /**
+     * 补扫某个包已经挂着的通知。
+     *
+     * 用于"刚认出来这是播放器"的那一刻（见 companion 的 [noteMediaPackage]）：
+     * 陌生播放器的通知往往在我们认得它之前就发出来了，不补扫的话要等它下次
+     * 切歌刷新通知，才有封面和歌词文本可用。
+     */
+    private fun rescan(packageName: String) {
+        val list = runCatching { activeNotifications }.getOrNull() ?: return
+        for (sbn in list) {
+            if (sbn.packageName != packageName) continue
+            /* 这条通知不是"刚刚"发的，新鲜度只能用 postTime */
+            runCatching { cacheIcon(sbn, fromEvent = false) }
+        }
+    }
+
     private fun cacheIcon(sbn: StatusBarNotification, fromEvent: Boolean) {
+        /* 两个调用方都已经筛过，这里再挡一次：以后加新的调用方（比如补扫）时，
+         * 不会因为忘了判断就把随便一条通知收进缓存。 */
+        if (!isKnownMediaPackage(sbn.packageName)) return
         val n = sbn.notification ?: return
         /* 文本要在"有没有大图标"之前收：有些播放器把**歌词**只写在通知文本里
          * （酷我、部分定制的"状态栏歌词"），而它们的通知可能根本没有大图标。
@@ -151,6 +182,74 @@ class NowPlayingListenerService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "NowPlayingListener"
+
+        /**
+         * 已知媒体播放器的包名前缀。
+         *
+         * 用前缀而不是全名：酷狗概念版是 `com.kugou.android.lite`，
+         * 前缀 `com.kugou.android` 一并覆盖；各家也会出 `.car` / `.hd` 之类的变体。
+         *
+         * 这张表**只是"不用等学习就能认出来"的快捷通道**，不是唯一入口 ——
+         * 没列在这里的播放器会在系统把它当成活动媒体会话时由 [noteMediaPackage]
+         * 自动补进来。所以表里漏了谁，顶多第一次切歌晚一拍，不会永久读不到。
+         */
+        private val KNOWN_MEDIA_PREFIXES = listOf(
+            "com.kugou.android",                 // 酷狗音乐 / 概念版(lite)
+            "com.tencent.qqmusic",               // QQ 音乐
+            "com.netease.cloudmusic",            // 网易云音乐
+            "com.kuwo.music",                    // 酷我音乐
+            "com.luna.music",                    // 汽水音乐
+            "com.ximalaya.ting.android",         // 喜马拉雅
+            "com.huawei.music",                  // 华为音乐
+            "com.miui.player",                   // 小米音乐
+            "com.sec.android.app.music",         // 三星音乐
+            "com.android.bbkmusic",              // vivo 音乐
+            "com.oppo.music",                    // OPPO 音乐
+            "com.migu.music",                    // 咪咕音乐
+            "com.spotify.music",                 // Spotify
+            "com.google.android.apps.youtube.music",
+            "com.apple.android.music",
+        )
+        /* 视频类（B 站 / 抖音）故意不列：它们平时推送的通知比音乐 App 杂得多，
+         * 而"播放时有媒体会话"这条学习路径已经能覆盖 —— 真在放的时候才放行，
+         * 不放的时候一条都不碰。静态表只留给"通知可能早于会话注册"的音乐 App。 */
+
+        /**
+         * 系统认定过"有活动媒体会话"的包（[noteMediaPackage] 写入）。
+         *
+         * 这是白名单之外的第二条放行路径，也是**唯一不需要维护**的那条：
+         * 只要 `MediaSessionManager.getActiveSessions` 返回过它，它就是播放器，
+         * 没有疑问。用并发集合：写在桥接线程，读在通知的 binder 线程。
+         */
+        private val learnedMediaPackages = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+        /**
+         * 这个包是不是播放器（决定要不要读它的通知）。
+         *
+         * 只做字符串比较，不碰 Notification 对象 —— 调用点在每条通知的最前面，
+         * 短信/微信那种每秒好几条的通知必须在这一步就被挡掉。
+         */
+        private fun isKnownMediaPackage(pkg: String): Boolean {
+            if (pkg.isEmpty()) return false
+            if (learnedMediaPackages.contains(pkg)) return true
+            return KNOWN_MEDIA_PREFIXES.any { pkg == it || pkg.startsWith("$it.") }
+        }
+
+        /**
+         * 告诉本服务"这个包确实是媒体播放器"（由 [NowPlayingBridge] 在拿到
+         * 活动会话列表时调用）。
+         *
+         * 只对**第一次**认得出来的包生效：补扫一次它已经挂着的通知，
+         * 让封面/歌词文本立刻可用，不用等它下次切歌。之后重复调用无害。
+         */
+        fun noteMediaPackage(packageName: String) {
+            if (packageName.isEmpty()) return
+            if (!learnedMediaPackages.add(packageName)) return
+            /* 静态表里已经有的话，onListenerConnected 的扫盘已经覆盖它了，
+             * 不必再补扫一遍（重复扫只是浪费，不会出错）。 */
+            if (KNOWN_MEDIA_PREFIXES.any { packageName == it || packageName.startsWith("$it.") }) return
+            runCatching { instance?.rescan(packageName) }
+        }
 
         @Volatile
         private var instance: NowPlayingListenerService? = null

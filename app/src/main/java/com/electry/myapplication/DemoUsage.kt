@@ -32,8 +32,8 @@ object DemoUsage {
     /** 「近一个月」每 5 天一个桶，从最近往最久各掉多少度（月初刚充过电，越往前掉得越多） */
     private val PER_MONTH_WINDOW_KWH = floatArrayOf(4.4f, 4.6f, 4.9f, 5.1f, 5.2f)
 
-    /** 电量上限：伪造值不许超过宿舍满电度数 */
-    private val CAPACITY = BleProtocol.DORM_CAPACITY_KWH
+    /** 电量上限：伪造值不许超过宿舍满电度数（跟随用户在 ESP32S3 页设的上限） */
+    private val CAPACITY: Float get() = Esp32SettingsStore.dormCapacityKwh
 
     /**
      * 生成某个统计周期的柱子。
