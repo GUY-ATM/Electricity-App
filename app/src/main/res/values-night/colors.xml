@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色启动窗底色取 Material3 暗色 surface，避免点击图标后白闪一下 -->
+    <color name="splash_background">#FF141218</color>
+    <!-- 暗色下把电池墨色反转成浅色，否则整颗电池是黑的、看不见 -->
+    <color name="splash_battery_ink">#FFF2F2F2</color>
+    <color name="splash_battery_low">#FFFF5252</color>
+</resources>

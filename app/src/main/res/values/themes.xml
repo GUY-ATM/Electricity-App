@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--
+      真正的界面主题（启动窗撤下后接管）。
+      windowBackground 特意设成与启动窗同一颜色：
+      现在撤窗只看动画时长、不等首帧，万一 Compose 首帧还差几十毫秒，
+      透出来的就是同一块底色，而不是一片突兀的白/黑。
+    -->
+    <style name="Theme.My" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+
+    <!--
+      启动窗：系统在 Activity 首帧绘出来之前显示这个主题，
+      windowSplashScreenAnimatedIcon 直接指向 AVD，于是「点开图标 → 电池块依次填满」
+      全程都在系统窗口里完成，不经过任何自绘 Splash 页面，也就没有白屏 / 尺寸跳变。
+      不设 windowSplashScreenIconBackgroundColor：那是一块圆形底，竖条电池放圆里会很怪。
+    -->
+    <style name="Theme.My.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_battery_anim</item>
+        <item name="windowSplashScreenAnimationDuration">450</item>
+        <item name="postSplashScreenTheme">@style/Theme.My</item>
+    </style>
+</resources>

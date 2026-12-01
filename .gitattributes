@@ -1,0 +1,14 @@
+# 统一换行：源码一律 LF，Windows 脚本用 CRLF
+* text=auto eol=lf
+*.bat text eol=crlf
+gradlew text eol=lf
+
+# 二进制资源不做换行转换
+*.png binary
+*.jpg binary
+*.webp binary
+*.ttf binary
+*.otf binary
+*.ttc binary
+*.jar binary
+*.apk binary

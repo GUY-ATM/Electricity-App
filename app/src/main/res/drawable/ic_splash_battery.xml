@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  启动图标的矢量版：由 mipmap-*/ic_launcher_foreground.webp 的轮廓逐点提取而来，
+  形状（壳体厚度、极耳比例、四块的倾斜角与间距）与桌面图标完全一致，
+  只是把「静态一张图」拆成了可独立动画的 4 个 group。
+
+  - cell1 是**底部红色块**（低电量语义），cell2~cell4 是上方三块墨色块。
+  - 每块 group 的 pivotX/pivotY 落在该块底边中心，动画用 scaleY 0→1 即「从底部升起」。
+  - 颜色走 @color/splash_battery_*，values-night 里换浅色，暗色下不会变成一团黑。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 壳体：外框 + 内框，evenOdd 挖空成描边 -->
+    <path
+        android:fillColor="@color/splash_battery_ink"
+        android:fillType="evenOdd"
+        android:pathData="M44.59,22.72 H63.41 A7.08,7.08 0 0 1 70.49,29.80 V82.92 A7.08,7.08 0 0 1 63.41,90.00 H44.59 A7.08,7.08 0 0 1 37.51,82.92 V29.80 A7.08,7.08 0 0 1 44.59,22.72 ZM44.60,26.18 H63.40 A3.62,3.62 0 0 1 67.02,29.80 V83.00 A3.62,3.62 0 0 1 63.40,86.62 H44.60 A3.62,3.62 0 0 1 40.98,83.00 V29.80 A3.62,3.62 0 0 1 44.60,26.18 Z" />
+
+    <!-- 顶部极耳：同样是描边，内孔只挖到壳体上沿，与外壳顶边自然衔接 -->
+    <path
+        android:fillColor="@color/splash_battery_ink"
+        android:fillType="evenOdd"
+        android:pathData="M49.24,18.00 H59.00 A2.99,2.99 0 0 1 61.99,20.99 V23.11 A2.99,2.99 0 0 1 59.00,26.10 H49.24 A2.99,2.99 0 0 1 46.25,23.11 V20.99 A2.99,2.99 0 0 1 49.24,18.00 ZM50.18,21.46 H58.05 A0.47,0.47 0 0 1 58.52,21.93 V25.63 A0.47,0.47 0 0 1 58.05,26.10 H50.18 A0.47,0.47 0 0 1 49.71,25.63 V21.93 A0.47,0.47 0 0 1 50.18,21.46 Z" />
+
+    <!-- 第 4 块（顶部）：pivot 在底边中心，供 scaleY 从下往上长 -->
+    <group
+        android:name="cell4"
+        android:pivotX="54.04"
+        android:pivotY="43.89">
+        <path
+            android:fillColor="@color/splash_battery_ink"
+            android:pathData="M45.93,29.65L62.07,33.27L62.93,33.66L63.80,35.00L63.80,42.55L63.48,43.26L62.77,43.81L61.83,43.89L45.23,39.95L44.52,39.17L44.28,38.46L44.28,31.06L44.99,29.96L45.86,29.72Z" />
+    </group>
+
+    <!-- 第 3 块 -->
+    <group
+        android:name="cell3"
+        android:pivotX="54.04"
+        android:pivotY="57.74">
+        <path
+            android:fillColor="@color/splash_battery_ink"
+            android:pathData="M45.70,43.50L62.85,47.43L63.48,48.06L63.80,48.85L63.80,56.40L63.48,57.11L62.93,57.58L61.83,57.74L46.33,54.20L45.15,53.72L44.28,52.31L44.28,44.91L44.52,44.28L45.62,43.57Z" />
+    </group>
+
+    <!-- 第 2 块 -->
+    <group
+        android:name="cell2"
+        android:pivotX="54.04"
+        android:pivotY="71.59">
+        <path
+            android:fillColor="@color/splash_battery_ink"
+            android:pathData="M45.62,57.34L61.91,60.89L63.09,61.44L63.80,62.70L63.80,70.25L63.40,71.04L61.99,71.59L45.93,67.97L45.15,67.57L44.28,66.16L44.28,58.76L44.68,57.90L45.54,57.42Z" />
+    </group>
+
+    <!-- 第 1 块（底部，红色）：最先升起 -->
+    <group
+        android:name="cell1"
+        android:pivotX="54.04"
+        android:pivotY="83.94">
+        <path
+            android:fillColor="@color/splash_battery_low"
+            android:pathData="M45.70,71.35L52.07,72.53L62.85,75.05L63.80,76.39L63.64,82.92L63.01,83.63L61.67,83.94L46.17,82.21L45.38,81.90L44.68,81.19L44.28,80.24L44.28,72.77L44.68,71.98L45.62,71.43Z" />
+    </group>
+</vector>

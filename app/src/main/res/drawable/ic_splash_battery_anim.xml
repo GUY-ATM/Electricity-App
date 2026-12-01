@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  启动动画：电池内部四块自底向上依次「长出来」。
+  播放顺序就是 cell1 → cell2 → cell3 → cell4，
+  每块 180ms、相邻错开 90ms，全部填满 450ms —— 与 themes 里
+  windowSplashScreenAnimationDuration 的 450 对齐，播完正好撤下启动窗。
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash_battery">
+    <target
+        android:name="cell1"
+        android:animation="@animator/anim_cell_1" />
+    <target
+        android:name="cell2"
+        android:animation="@animator/anim_cell_2" />
+    <target
+        android:name="cell3"
+        android:animation="@animator/anim_cell_3" />
+    <target
+        android:name="cell4"
+        android:animation="@animator/anim_cell_4" />
+</animated-vector>

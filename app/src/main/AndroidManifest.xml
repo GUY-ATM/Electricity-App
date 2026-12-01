@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- BLE 权限：minSdk 33 (Android 13) 起用新的运行时蓝牙权限，无需定位权限 -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+
+    <!-- BLE 硬件特性声明 -->
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+
+    <!--
+        媒体中继相关权限（2026-11-17）。
+
+        POST_NOTIFICATIONS：Android 13 起前台服务的常驻通知也要它才显示得出。
+            没给不会崩，但用户在通知栏看不到"中继在跑"，也无法从通知里断开 ——
+            所以媒体页会单独给一条引导，而不把它当成硬门槛。
+        FOREGROUND_SERVICE + FOREGROUND_SERVICE_CONNECTED_DEVICE：Android 14 起
+            前台服务必须声明类型，connectedDevice 正是"维持与蓝牙外设的连接"这一类。
+            少声明会在 startForeground 时抛 SecurityException（直接崩）。
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+
+    <!--
+        联网：**只用于取歌词**（2026-11-19）。
+
+        汽水音乐、酷狗概念版这类客户端把歌词放在自家私有接口里，不写进系统媒体
+        信息（开关默认还是关的），App 端读不到就只能显示歌名。所以只在"播放器
+        一个字段都没给"时，拿歌名+歌手+时长去各家**公开的**歌词接口取一篇 LRC，
+        见 feature/media/OnlineLyrics.kt。
+
+        除此之外整个 App 不联网：电量/壁纸/BLE 全是本地的。
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:name=".DormPowerApp"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.My">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.My.Splash"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            媒体中继前台服务。
+
+            stopWithTask=true：用户从最近任务里划掉 App 时服务一起停 —— 需求就是
+            "划掉即失效"，不做 JobScheduler 拉起 / 双进程守护 / START_STICKY。
+            foregroundServiceType 必须与 FOREGROUND_SERVICE_CONNECTED_DEVICE 权限配套。
+        -->
+        <service
+            android:name=".service.MediaRelayService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"
+            android:stopWithTask="true" />
+
+        <!--
+            通知使用权载体：读取全局媒体会话的唯一正规入口（MediaSessionManager
+            只对已授权的 NotificationListenerService 开放 getActiveSessions）。
+            exported 必须为 true —— 系统要能绑上来；实际绑定被
+            BIND_NOTIFICATION_LISTENER_SERVICE 权限锁住，只有 system 拿得到。
+        -->
+        <service
+            android:name=".feature.media.NowPlayingListenerService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>

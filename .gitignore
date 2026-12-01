@@ -1,0 +1,25 @@
+# ---- Android / Gradle 构建产物 ----
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+/captures
+.externalNativeBuild
+.cxx
+.gradle/
+.kotlin/
+local.properties
+
+# ---- IDE ----
+.idea/
+*.iml
+*.hprof
+.DS_Store
+
+# ---- 第三方参考源码（本地对照用，不随仓库发布）----
+reference/
+
+# ---- 本地工作区数据 / 临时脚本 ----
+.workbuddy/
+tmp_*.py
